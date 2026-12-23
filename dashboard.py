@@ -29,6 +29,11 @@ def main():
     print(f"최고 온도 및 시간: {peak_temperature:.1f}도 ({peak_time})")
     print(f"기준값 {THRESHOLD}도 초과 횟수: {exceeded_count}회")
 
+    for time, temperature in sorted(records, key=lambda record: record[0]):
+        bar = "■" * max(0, int(temperature - 45))
+        alarm = " 경보" if temperature > THRESHOLD else ""
+        print(f"{time} {temperature:.1f}도 {bar}{alarm}")
+
 
 if __name__ == "__main__":
     main()
