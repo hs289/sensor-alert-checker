@@ -17,10 +17,11 @@ def write_report(records):
     else:
         highest = "기록 없음"
 
-    low = min([0, THRESHOLD] + [temp for _, temp in ordered])
-    high = max([THRESHOLD, 1] + [temp for _, temp in ordered])
+    low = 45
+    high = max([THRESHOLD + 2] + [temp for _, temp in ordered])
     scale = high - low
-    zero = (0 - low) / scale * 100
+    threshold_y = 160 - (THRESHOLD - low) / scale * 140
+    chart_width = max(360, 70 * count + 70)
     bars = []
     rows = []
     for time, temp in ordered:
@@ -28,21 +29,31 @@ def write_report(records):
         alarm = temp > THRESHOLD
         status = "경보" if alarm else "정상"
         color = "alarm" if alarm else "normal"
-        position = (temp - low) / scale * 100
-        left = min(zero, position)
-        width = abs(position - zero)
+        height = max(0, (temp - low) / scale * 140)
+        x = 55 + 70 * len(bars)
+        y = 160 - height
+        fill = "#dc2626" if alarm else "#2563eb"
         bars.append(
-            f'<div class="chart-row"><span>{label}</span>'
-            f'<div class="track"><div class="bar {color}" '
-            f'style="left:{left:.4f}%;width:{width:.4f}%"></div></div>'
-            f'<span>{temp:.1f}도 {status if alarm else ""}</span></div>'
+            f'<g><rect x="{x}" y="{y:.2f}" width="38" height="{height:.2f}" fill="{fill}"/>'
+            f'<text x="{x + 19}" y="{y - 5:.2f}" text-anchor="middle">{temp:.1f}</text>'
+            f'<text x="{x + 19}" y="180" text-anchor="middle">{label}</text></g>'
         )
         rows.append(
             f'<tr><td>{label}</td><td>{temp:.1f}도</td>'
             f'<td class="{color}">{status}</td></tr>'
         )
 
-    chart = "".join(bars) or "<p>기록 없음</p>"
+    chart = (
+        f'<div class="chart-scroll"><svg viewBox="0 0 {chart_width} 195" '
+        f'width="{chart_width}" role="img" aria-label="45도 기준 시간별 온도 그래프">'
+        f'<line x1="45" y1="160" x2="{chart_width - 10}" y2="160" stroke="#64748b"/>'
+        f'<text x="5" y="164">45도</text>'
+        f'{"".join(bars)}'
+        f'<line x1="45" y1="{threshold_y:.2f}" x2="{chart_width - 10}" '
+        f'y2="{threshold_y:.2f}" stroke="#991b1b" stroke-width="2" stroke-dasharray="6 4"/>'
+        f'<text x="5" y="{threshold_y + 4:.2f}" fill="#991b1b">58도</text>'
+        f'</svg></div>'
+    ) if bars else "<p>기록 없음</p>"
     table = "".join(rows) or '<tr><td colspan="3">기록 없음</td></tr>'
     html = f"""<!doctype html>
 <html lang="ko">
@@ -61,11 +72,8 @@ h2 {{ font-size: 1.2rem; }}
 .card, section.panel {{ background: white; padding: 20px; border-radius: 12px; border: 1px solid #dbeafe; }}
 .card strong {{ display: block; margin-top: 8px; font-size: 1.3rem; }}
 .panel {{ margin-top: 16px; }}
-.chart-row {{ display: grid; grid-template-columns: 60px minmax(0, 1fr) 110px; gap: 10px; align-items: center; margin: 12px 0; }}
-.track {{ position: relative; height: 20px; background: #e2e8f0; border-radius: 4px; }}
-.bar {{ position: absolute; height: 100%; border-radius: 4px; }}
-.bar.normal {{ background: #2563eb; }}
-.bar.alarm {{ background: #dc2626; }}
+.chart-scroll {{ overflow-x: auto; }}
+.chart-scroll svg {{ display: block; min-width: 100%; font-size: 12px; }}
 td.alarm {{ color: #b91c1c; font-weight: bold; }}
 table {{ width: 100%; border-collapse: collapse; }}
 th, td {{ padding: 12px; border-bottom: 1px solid #dbeafe; text-align: left; }}
@@ -81,7 +89,7 @@ th {{ background: #eff6ff; }}
 <div class="card">경보 수<strong>{alarms}회</strong></div>
 </div>
 <section class="panel"><h2>시간별 온도 막대 그래프</h2>
-<p>파란색: 정상 · 빨간색: {THRESHOLD}도 초과 | 범위: {low:g} ~ {high:g}도</p>
+<p>파란색: 정상 · 빨간색: {THRESHOLD}도 초과 | 점선: 기준값 {THRESHOLD}도 | 범위: {low:g} ~ {high:g}도 (45도 이하는 막대 높이 0)</p>
 {chart}
 </section>
 <section class="panel"><h2>전체 기록</h2>
